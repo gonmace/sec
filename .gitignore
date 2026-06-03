@@ -1,0 +1,7 @@
+# Datos GeoJSON descargados (regenerar con download_alimentadores.py)
+Alimentador.geojson
+alimentador_BT.geojson
+alimentador_MT.geojson
+
+# Mapa HTML generado (regenerar con generate_map.py)
+sec.html
