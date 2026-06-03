@@ -3,5 +3,4 @@ Alimentador.geojson
 alimentador_BT.geojson
 alimentador_MT.geojson
 
-# Mapa HTML generado (regenerar con generate_map.py)
-sec.html
+# (sec.html se versiona para GitHub Pages)
