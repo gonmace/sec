@@ -1,6 +1,16 @@
-# Datos GeoJSON descargados (regenerar con download_alimentadores.py)
-Alimentador.geojson
-alimentador_BT.geojson
-alimentador_MT.geojson
+# Datos fuente grandes (regenerables con los scripts de descarga)
+*.geojson
+Empresa.kml
+Empresa.qmd
 
-# (sec.html se versiona para GitHub Pages)
+# Datos privados / de usuario
+postes.txt
+puntos_custom.txt
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Archivo legado (reemplazado por index.html)
+sec.html

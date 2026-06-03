@@ -159,17 +159,8 @@ if os.path.exists(alim_mt):
 else:
     mt = parse_tramos('MT', os.path.join(BASE, 'Tramo MT.kml'), 80)
 
-# Puntos custom guardados
-custom_path = os.path.join(BASE, 'puntos_custom.txt')
-if os.path.exists(custom_path):
-    custom_pts = load_custom_pts(custom_path)
-    print(f'[Custom] puntos_custom.txt... {len(custom_pts)} puntos')
-    CPJ = json.dumps(custom_pts, separators=(',',':'), ensure_ascii=False)
-else:
-    custom_pts = []
-    CPJ = '[]'
-
-TJ = 'null'  # postes TSS se cargan desde el browser
+CPJ = '[]'  # puntos custom se cargan desde el browser
+TJ  = 'null'  # postes TSS se cargan desde el browser
 
 # JSON compacto
 EJ = json.dumps(empresa, separators=(',',':'))
@@ -383,9 +374,11 @@ HTML = """<!DOCTYPE html>
           <button class="btn btn-blue" onclick="importPoints()">&#8593; Importar</button>
           <button class="btn btn-red"  onclick="clearPoints()">&#10005; Limpiar</button>
         </div>
-        <button class="btn btn-gray btn-full" onclick="saveTXT()">
-          &#128190; Guardar TXT
-        </button>
+        <div class="btn-row">
+          <button class="btn btn-gray" onclick="saveTXT()">&#128190; Guardar TXT</button>
+          <button class="btn btn-gray" onclick="document.getElementById('customFile').click()">&#128194; Cargar TXT</button>
+        </div>
+        <input type="file" id="customFile" accept=".txt,.csv" style="display:none">
         <div id="importStatus"></div>
       </div>
 
@@ -406,7 +399,7 @@ HTML = """<!DOCTYPE html>
         <div id="tssLista"></div>
       </div>
 
-      <!-- Capas (checkboxes) -->
+      <!-- Mapa base -->
       <div class="section">
         <span class="sec-title">Mapa base</span>
         <label class="layer-item">
@@ -421,80 +414,81 @@ HTML = """<!DOCTYPE html>
           <input type="radio" name="basemap" value="hybrid">
           <span>&#127759; Satelite + etiquetas</span>
         </label>
+      </div>
 
-        <hr style="margin:8px 0">
-        <span class="sec-title">Capas</span>
-        <div id="layerList">
+      <!-- Zonas -->
+      <div class="section">
+        <span class="sec-title">Zonas</span>
+        <label class="layer-item">
+          <input type="checkbox" id="chk-zonas" checked>
+          <i style="background:#888;border:1px dashed #aaa"></i>
+          <span style="font-style:italic;color:#666">Mostrar zonas</span>
+        </label>
+        <label class="layer-item" style="border-bottom:1px solid #ddd;margin-bottom:2px;padding-bottom:4px">
+          <input type="checkbox" id="chk-todas" checked>
+          <span style="font-weight:700;font-size:11px;color:#333">Todas las empresas</span>
+        </label>
+        <div id="empresaChkList"
+             style="max-height:160px;overflow-y:auto;margin-top:2px;
+                    border:1px solid #eee;border-radius:4px;padding:2px">
+          <!-- generado por JS -->
+        </div>
+      </div>
 
-          <!-- capas de red -->
-          <label class="layer-item">
-            <input type="checkbox" id="chk-bt" checked>
-            <span class="ln" style="background:#1565C0"></span>Alimentador BT
-          </label>
-          <label class="layer-item">
-            <input type="checkbox" id="chk-tramo-bt" checked>
-            <span class="ln" style="background:#0d47a1;border-style:dashed"></span>Tramo BT (detalle)
-          </label>
-          <label class="layer-item">
-            <input type="checkbox" id="chk-mt">
-            <span class="ln" style="background:#E65100"></span>Alimentador MT
-          </label>
-          <label class="layer-item">
-            <input type="checkbox" id="chk-tramo-mt">
-            <span class="ln" style="background:#bf360c;border-style:dashed"></span>Tramo MT (detalle)
-          </label>
-          <hr style="margin:6px 0">
+      <!-- Tramos -->
+      <div class="section">
+        <span class="sec-title">Tramos</span>
+        <label class="layer-item">
+          <input type="checkbox" id="chk-bt">
+          <span class="ln" style="background:#1565C0"></span>Alimentador BT
+        </label>
+        <label class="layer-item">
+          <input type="checkbox" id="chk-tramo-bt">
+          <span class="ln" style="background:#0d47a1;border-style:dashed"></span>Tramo BT (detalle)
+        </label>
+        <label class="layer-item">
+          <input type="checkbox" id="chk-mt" checked>
+          <span class="ln" style="background:#E65100"></span>Alimentador MT
+        </label>
+        <label class="layer-item">
+          <input type="checkbox" id="chk-tramo-mt" checked>
+          <span class="ln" style="background:#bf360c;border-style:dashed"></span>Tramo MT (detalle)
+        </label>
+      </div>
 
-          <!-- empresas: zona + visibilidad por empresa -->
-          <div style="font-size:10px;text-transform:uppercase;color:#888;font-weight:700;margin-bottom:3px;letter-spacing:.4px">Empresas</div>
-          <label class="layer-item">
-            <input type="checkbox" id="chk-zonas" checked>
-            <i style="background:#888;border:1px dashed #aaa"></i>
-            <span style="font-style:italic;color:#666">Mostrar zonas</span>
-          </label>
-          <label class="layer-item" style="border-bottom:1px solid #ddd;margin-bottom:2px;padding-bottom:4px">
-            <input type="checkbox" id="chk-todas" checked>
-            <span style="font-weight:700;font-size:11px;color:#333">Todas</span>
-          </label>
-          <div id="empresaChkList"
-               style="max-height:180px;overflow-y:auto;margin-top:2px;
-                      border:1px solid #eee;border-radius:4px;padding:2px">
-            <!-- generado por JS -->
-          </div>
+      <!-- TSS capas (aparece al cargar postes.txt) -->
+      <div class="section" id="sectionTSSCapas" style="display:none">
+        <span class="sec-title">TSS</span>
+        <label class="layer-item" id="row-mandato">
+          <input type="checkbox" id="chk-mandato" checked>
+          <span class="dot" style="background:#1565C0;border-radius:2px;flex-shrink:0"></span>Mandato
+        </label>
+        <label class="layer-item" id="row-altA" style="display:none">
+          <input type="checkbox" id="chk-altA" checked>
+          <span class="dot" style="background:#2e7d32;flex-shrink:0"></span>TSS Alt. A
+        </label>
+        <label class="layer-item" id="row-altB" style="display:none">
+          <input type="checkbox" id="chk-altB" checked>
+          <span class="dot" style="background:#e65100;flex-shrink:0"></span>TSS Alt. B
+        </label>
+        <label class="layer-item" id="row-altC" style="display:none">
+          <input type="checkbox" id="chk-altC" checked>
+          <span class="dot" style="background:#1565C0;flex-shrink:0"></span>TSS Alt. C
+        </label>
+        <label class="layer-item" id="row-altD" style="display:none">
+          <input type="checkbox" id="chk-altD" checked>
+          <span class="dot" style="background:#6a1b9a;flex-shrink:0"></span>TSS Alt. D
+        </label>
+        <label class="layer-item" id="row-altE" style="display:none">
+          <input type="checkbox" id="chk-altE" checked>
+          <span class="dot" style="background:#c62828;flex-shrink:0"></span>TSS Alt. E
+        </label>
+      </div>
 
-          <hr style="margin:6px 0">
-
-          <!-- TSS -->
-          <label class="layer-item" id="row-mandato" style="display:none">
-            <input type="checkbox" id="chk-mandato" checked>
-            <span class="dot" style="background:#1565C0;border-radius:2px;flex-shrink:0"></span>Mandato
-          </label>
-          <label class="layer-item" id="row-altA" style="display:none">
-            <input type="checkbox" id="chk-altA" checked>
-            <span class="dot" style="background:#2e7d32;flex-shrink:0"></span>TSS Alt. A
-          </label>
-          <label class="layer-item" id="row-altB" style="display:none">
-            <input type="checkbox" id="chk-altB" checked>
-            <span class="dot" style="background:#e65100;flex-shrink:0"></span>TSS Alt. B
-          </label>
-          <label class="layer-item" id="row-altC" style="display:none">
-            <input type="checkbox" id="chk-altC" checked>
-            <span class="dot" style="background:#1565C0;flex-shrink:0"></span>TSS Alt. C
-          </label>
-          <label class="layer-item" id="row-altD" style="display:none">
-            <input type="checkbox" id="chk-altD" checked>
-            <span class="dot" style="background:#6a1b9a;flex-shrink:0"></span>TSS Alt. D
-          </label>
-          <label class="layer-item" id="row-altE" style="display:none">
-            <input type="checkbox" id="chk-altE" checked>
-            <span class="dot" style="background:#c62828;flex-shrink:0"></span>TSS Alt. E
-          </label>
-
-          <hr style="margin:6px 0">
-          <div class="layer-item" style="cursor:default;opacity:.55">
-            <span class="dot" style="background:#9C27B0;flex-shrink:0"></span>Puntos custom
-          </div>
-
+      <!-- Puntos custom -->
+      <div class="section">
+        <div class="layer-item" style="cursor:default;opacity:.55">
+          <span class="dot" style="background:#9C27B0;flex-shrink:0"></span>Puntos custom
         </div>
       </div>
 
@@ -594,7 +588,7 @@ const bLayer = L.geoJSON(B, {
       'Longitud: ' + (p.Shape_Length ? Number(p.Shape_Length).toFixed(1)+' m' : '&mdash;')
     );
   }
-}).addTo(map);
+});
 
 /* ---- capa MT ---- */
 const mLayer = L.geoJSON(M, {
@@ -607,7 +601,7 @@ const mLayer = L.geoJSON(M, {
       'Longitud: ' + (p.Shape_Length ? Number(p.Shape_Length).toFixed(1)+' m' : '&mdash;')
     );
   }
-}).addTo(map);
+});
 
 /* ---- centrar ---- */
 var b = eLayer.getBounds();
@@ -624,8 +618,8 @@ function wireChk(id, layer, defaultOn) {
     if (this.checked) layer.addTo(map); else map.removeLayer(layer);
   });
 }
-wireChk('chk-bt', bLayer, true);
-wireChk('chk-mt', mLayer, false);
+wireChk('chk-bt', bLayer, false);
+wireChk('chk-mt', mLayer, true);
 
 /* ---- badge ---- */
 var inf = L.control({ position: 'bottomleft' });
@@ -640,22 +634,12 @@ inf.addTo(map);
 
 /* set de empresas activas (todas activas al inicio) */
 var activeCompanies = {};
-E.features.forEach(function(f) { activeCompanies[f.properties.name.toLowerCase()] = true; });
 
 function matchesFilter(empresaName) {
   return !!activeCompanies[empresaName.toLowerCase()];
 }
 
 function applyFilter() {
-  eLayer.eachLayer(function(l) {
-    var name = l.feature.properties.name;
-    var show = matchesFilter(name);
-    var c = col(name);
-    l.setStyle(show
-      ? { stroke: true,  fill: true,  color: c, weight: 2, opacity: 0.9, fillColor: c, fillOpacity: 0.07 }
-      : { stroke: false, fill: false, opacity: 0, fillOpacity: 0 }
-    );
-  });
   bLayer.eachLayer(function(l) {
     l.setStyle(matchesFilter(l.feature.properties.name)
       ? { color: '#1565C0', weight: 1.5, opacity: 0.75 }
@@ -670,7 +654,6 @@ function applyFilter() {
 }
 
 /* "Mostrar zonas" master toggle */
-/* Mostrar zonas activo por defecto */
 eLayer.addTo(map);
 applyFilter();
 
@@ -696,7 +679,7 @@ sortedEmpNames.forEach(function(name) {
 
   var chk = document.createElement('input');
   chk.type = 'checkbox';
-  chk.checked = true;
+  chk.checked = false;
 
   var dot = document.createElement('span');
   dot.style.cssText = 'width:10px;height:10px;border-radius:2px;background:' + c + ';flex-shrink:0;display:inline-block';
@@ -725,6 +708,7 @@ sortedEmpNames.forEach(function(name) {
     if (this.checked) activeCompanies[name.toLowerCase()] = true;
     else              delete activeCompanies[name.toLowerCase()];
     applyFilter();
+    syncTramoLayers();
     /* sincronizar checkbox maestro */
     var total   = empChkRefs.length;
     var checked = empChkRefs.filter(function(r){ return r.chk.checked; }).length;
@@ -749,6 +733,7 @@ chkTodas.addEventListener('change', function() {
     else         delete activeCompanies[r.name.toLowerCase()];
   });
   applyFilter();
+  syncTramoLayers();
 });
 
 /* ==== PUNTOS CUSTOM ==== */
@@ -851,6 +836,19 @@ function clearPoints() {
   document.getElementById('importStatus').textContent = '';
 }
 
+document.getElementById('customFile').addEventListener('change', function(e) {
+  var file = e.target.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(evt) {
+    document.getElementById('bulkInput').value = evt.target.result
+      .replace(/\\r/g, '').replace(/^Lat,Lon,Nombre\\n/i, '');
+    importPoints();
+  };
+  reader.readAsText(file, 'utf-8');
+  this.value = '';
+});
+
 /* click en mapa -> rellena campos lat/lon */
 map.on('click', function(e) {
   document.getElementById('inLat').value = e.latlng.lat.toFixed(6);
@@ -858,9 +856,8 @@ map.on('click', function(e) {
 });
 
 /* ==== TRAMOS DINAMICOS POR EMPRESA ==== */
-var tramoChk  = { BT: true, MT: false };
-/* cargar tramos BT al inicio para todas las empresas activas */
-setTimeout(function() { syncTramoLayers(); }, 500);
+var tramoChk  = { BT: false, MT: true };
+setTimeout(function() { syncTramoLayers(); }, 300);
 var tramoCache = {};   /* safeName -> { BT: layer|null, MT: layer|null } */
 
 function safeEmp(name) {
@@ -943,9 +940,6 @@ document.getElementById('chk-tramo-mt').addEventListener('change', function() {
   tramoChk.MT = this.checked;
   syncTramoLayers();
 });
-/* integrar syncTramoLayers en applyFilter */
-var _origApply = applyFilter;
-applyFilter = function() { _origApply(); syncTramoLayers(); };
 
 /* ==== MARKERS POSTES TSS ==== */
 var COLOR_ALT = { 'A': '#2e7d32', 'B': '#e65100', 'C': '#1565C0', 'D': '#6a1b9a', 'E': '#c62828' };
@@ -1018,7 +1012,7 @@ function renderTSS(tssData) {
   tssData.forEach(function(r) { if (r.alt) altsEnDatos[r.alt] = true; });
 
   if (!tssInitialized) {
-    document.getElementById('row-mandato').style.display = '';
+    document.getElementById('sectionTSSCapas').style.display = '';
     wireChk('chk-mandato', tssPoste, true);
     ['A','B','C','D','E'].forEach(function(alt) {
       var row = document.getElementById('row-alt' + alt);
@@ -1034,7 +1028,6 @@ function renderTSS(tssData) {
     });
   }
 
-  document.getElementById('row-mandato').style.display = '';
   ['A','B','C','D','E'].forEach(function(alt) {
     var row = document.getElementById('row-alt' + alt);
     if (row) row.style.display = altsEnDatos[alt] ? '' : 'none';
@@ -1159,7 +1152,7 @@ html = (HTML
     .replace('__LEGEND_ITEMS__',legend_items)
 )
 
-out = os.path.join(BASE, 'sec.html')
+out = os.path.join(BASE, 'index.html')
 with open(out, 'w', encoding='utf-8') as f:
     f.write(html)
 
